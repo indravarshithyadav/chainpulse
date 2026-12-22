@@ -20,23 +20,17 @@ def main() -> None:
 
     try:
         settings = load_settings()
-    except ValueError as exc:
-        logger.error("Configuration error: %s", exc)
-        sys.exit(1)
-
-    notifier = TelegramNotifier(
-        bot_token=settings.telegram_bot_token,
-        chat_id=settings.telegram_chat_id,
-        explorer_base_url=settings.explorer_base_url,
-    )
-    monitor = WalletMonitor(settings=settings, notifier=notifier)
-
-    try:
-        monitor.run()
+        notifier = TelegramNotifier(
+            bot_token=settings.telegram_bot_token,
+            chat_id=settings.telegram_chat_id,
+            explorer_base_url=settings.explorer_base_url,
+        )
+        monitor = WalletMonitor(settings=settings, notifier=notifier)
+        monitor.start()
     except KeyboardInterrupt:
         logger.info("ChainPulse stopped by user.")
     except Exception as exc:
-        logger.error("Fatal error: %s", exc)
+        logger.critical("Startup or runtime failure: %s", exc)
         sys.exit(1)
 
 
