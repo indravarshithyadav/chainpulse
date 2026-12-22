@@ -1,0 +1,8 @@
+[
+  {
+    "label": "Exchange Hot Wallet",
+    "address": "0x46340b20830761efd32832A74d7169B29FEB9758",
+    "min_usd": 100,
+    "enabled": true
+  }
+]
