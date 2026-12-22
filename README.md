@@ -14,7 +14,7 @@ Monitoring high-value on-chain wallet activity is a core building block for Web3
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["Ethereum Node<br/>(Alchemy JSON-RPC)"] -->|"Poll new blocks"| B["src/monitor.py<br/>WalletMonitor"]
     C[".env Config"] --> D["src/config.py<br/>Settings Validation"]
     D --> B
@@ -29,7 +29,7 @@ chainpulse/
 ├── assets/              # Screenshots for documentation
 ├── src/
 │   ├── __init__.py      # Package marker
-│   ├── config.py        # Loads & validates .env settings (Decimal thresholds, checksum addresses)
+│   ├── config.py        # Loads & validates .env settings
 │   ├── notifier.py      # Formats HTML alerts and calls Telegram Bot API
 │   ├── monitor.py       # Polls blocks, filters native ETH transfers, deduplicates tx hashes
 │   └── main.py          # Entry point, logging setup, graceful Ctrl+C shutdown
@@ -45,6 +45,7 @@ chainpulse/
 * **Precision-safe filtering:** Converts Wei to ETH with `Decimal` to prevent binary floating-point rounding drift and catches `INCOMING`, `OUTGOING`, and `SELF-TRANSFER` events.
 * **Duplicate & crash protection:** Maintains a bounded sliding window (`deque(maxlen=500)`) of alerted transaction hashes, handles `to: None` contract-creation transactions, caps catch-up scans (`MAX_BLOCKS_PER_POLL = 10`), and normalizes hashes with `to_0x_hex()` for `web3.py` 8.0.0 compatibility.
 * **Fail-fast config validation:** Verifies checksum addresses, API placeholder leaks, positive polling intervals, and numeric thresholds before starting the polling loop.
+* **Rate-limit resilient delivery:** Throttles Telegram sends and retries HTTP `429` responses using `retry_after` so burst alerts are not dropped.
 * **Secret hygiene:** Loads credentials strictly from `.env`, excluded from Git via `.gitignore`.
 
 ## Demo Screenshots
@@ -53,14 +54,14 @@ chainpulse/
 
 | Telegram Alert Feed | Live Terminal Scanner |
 | :---: | :---: |
-| ![ChainPulse Telegram Alerts](assets/telegram-alerts.jpg) | ![ChainPulse Terminal Output](assets/terminal-logs.png) |
+| <img src="assets/telegram-alerts.jpg" alt="ChainPulse Telegram Alerts" width="240" /> | <img src="assets/terminal-logs.png" alt="ChainPulse Terminal Output" width="580" /> |
 
 ### Verified Live Test Run (Ethereum Mainnet)
 
 * **Chain ID:** `1` (Ethereum Mainnet)
 * **Sample target:** Public exchange hot wallet (`0x46340b20830761efd32832A74d7169B29FEB9758`)
 * **Test threshold:** `0.001 ETH` at a `12s` poll interval
-* **Result:** Scanned blocks `26679527`–`26679547` with zero errors; delivered 1 startup message and 7 live outgoing alerts (`0.035291 ETH` to `0.54168275 ETH`) matching Etherscan transaction hashes.
+* **Result:** Scanned blocks `26684084`–`26684099` with zero errors; delivered 1 startup message and 2 live outgoing alerts (`0.509493 ETH` in block `26684084` and `0.014416 ETH` in block `26684096`), matching the demo screenshots above.
 
 ## Quick Start (Ubuntu Linux)
 
@@ -74,7 +75,7 @@ chainpulse/
 ### 2. Clone and Install
 
 ```bash
-git clone [https://github.com/indravarshithyadav/chainpulse.git](https://github.com/indravarshithyadav/chainpulse.git)
+git clone https://github.com/indravarshithyadav/chainpulse.git
 cd chainpulse
 python3 -m venv venv
 source venv/bin/activate
@@ -120,7 +121,6 @@ With `POLL_INTERVAL_SECONDS=12` on Ethereum Mainnet (~1 block every 12 seconds),
 * **Current scope:** Monitors native ETH transfers for a single wallet over HTTP polling. ERC-20 token transfers carrying `0 ETH` native value are not yet decoded.
 * **Planned upgrades:**
   * ERC-20 `Transfer(address,address,uint256)` event log decoding (USDC, USDT, WETH)
-  * Telegram `429` flood-control backoff and per-chat rate throttling
   * Multi-wallet watchlist configured via YAML/JSON with wallet labels
   * WebSocket `newHeads` subscriptions to cut polling latency and idle RPC calls
   * Dockerfile and systemd service unit for 24/7 deployment
