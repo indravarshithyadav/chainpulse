@@ -1,6 +1,7 @@
 from decimal import Decimal
 import html
 import logging
+import time
 
 import requests
 
@@ -23,27 +24,57 @@ class TelegramNotifier:
         self._endpoint = f"https://api.telegram.org/bot{bot_token}/sendMessage"
         self._chat_id = chat_id
         self._explorer_base_url = explorer_base_url
+        self._last_sent_at = 0.0
 
-    def send_message(self, text: str) -> bool:
+    def _throttle(self) -> None:
+        elapsed = time.monotonic() - self._last_sent_at
+        if elapsed < 1.1:
+            time.sleep(1.1 - elapsed)
+
+    def send_message(self, text: str, max_retries: int = 3) -> bool:
         payload = {
             "chat_id": self._chat_id,
             "text": text,
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
         }
-        try:
-            response = requests.post(self._endpoint, json=payload, timeout=10)
-            if not response.ok:
+        for attempt in range(1, max_retries + 1):
+            self._throttle()
+            try:
+                response = requests.post(self._endpoint, json=payload, timeout=10)
+                self._last_sent_at = time.monotonic()
+                if response.ok:
+                    logger.info("Telegram message delivered.")
+                    return True
+
+                if response.status_code == 429 and attempt < max_retries:
+                    try:
+                        retry_after = float(
+                            response.json()
+                            .get("parameters", {})
+                            .get("retry_after", 2)
+                        )
+                    except (ValueError, TypeError):
+                        retry_after = 2.0
+                    logger.warning(
+                        "Telegram rate limit (429). Waiting %.1fs before retry %d/%d.",
+                        retry_after,
+                        attempt,
+                        max_retries,
+                    )
+                    time.sleep(retry_after + 0.2)
+                    continue
+
                 logger.error(
                     "Telegram API returned %s: %s",
                     response.status_code,
                     response.text,
                 )
                 return False
-            return True
-        except requests.RequestException as exc:
-            logger.error("Failed to send Telegram alert: %s", exc)
-            return False
+            except (requests.RequestException, ValueError) as exc:
+                logger.error("Failed to send Telegram alert: %s", exc)
+                return False
+        return False
 
     def send_startup_message(self, watch_address: str, threshold_eth: Decimal) -> bool:
         addr_url = f"{self._explorer_base_url}/address/{watch_address}"

@@ -53,7 +53,7 @@ chainpulse/
 
 | Telegram Alert Feed | Live Terminal Scanner |
 | :---: | :---: |
-| ![ChainPulse Telegram Alerts](assets/telegram-alerts.png) | ![ChainPulse Terminal Output](assets/terminal-logs.png) |
+| ![ChainPulse Telegram Alerts](assets/telegram-alerts.jpg) | ![ChainPulse Terminal Output](assets/terminal-logs.png) |
 
 ### Verified Live Test Run (Ethereum Mainnet)
 
